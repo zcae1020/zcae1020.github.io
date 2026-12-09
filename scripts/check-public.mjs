@@ -70,8 +70,19 @@ if (!matchers) {
 	scan(htmlFiles(DIST), matchers, (f) => relative(DIST, f));
 	const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
 		.split('\n')
-		.filter((f) => f && /\.(astro|md|mjs|js|ts|json|css|yml|txt)$/.test(f) && f !== 'package-lock.json');
-	scan(tracked, matchers, (f) => `소스 ${f}`);
+		.filter((f) => f && /\.(astro|md|mjs|js|ts|json|css|yml|txt)$/.test(f));
+	// lockfile은 무결성 해시 문자열에 금지어가 우연히 섞이므로 단어 대신 내려받는 주소만 본다
+	scan(tracked.filter((f) => f !== 'package-lock.json'), matchers, (f) => `소스 ${f}`);
+}
+
+// 1-1. 의존성은 공개 npm 저장소에서만 받는다 (사내 저장소 주소는 유출이고, CI가 닿지 못해 설치가 멈춘다)
+if (existsSync('package-lock.json')) {
+	const hosts = new Set(
+		[...readFileSync('package-lock.json', 'utf8').matchAll(/"resolved": "(https?:\/\/[^/"]+)/g)].map((m) => m[1]),
+	);
+	for (const host of hosts) {
+		if (host !== 'https://registry.npmjs.org') failures.push(`package-lock.json이 공개 저장소가 아닌 ${host}에서 받습니다`);
+	}
 }
 
 // 2. app-ads.txt가 처음 올린 원본과 같은지
