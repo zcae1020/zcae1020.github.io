@@ -8,13 +8,14 @@ const posts = defineCollection({
 	loader: glob({ base: './src/content/posts', pattern: '*.md' }),
 	schema: z.object({
 		date: z.coerce.date(),
-		title: z.string().optional(),
-		// 옵시디언은 태그 하나를 문자열로 쓰기도 해서 둘 다 받아 배열로 맞춘다
+		title: z.string().nullish(),
+		// 옵시디언은 태그 하나를 문자열로 쓰기도 해서 둘 다 받아 배열로 맞춘다.
+		// 속성 칸만 만들고 비워 두면 null이 들어오므로 null도 받는다
 		tags: z
 			.union([z.string(), z.array(z.string())])
-			.optional()
-			.transform((v) => (v === undefined ? [] : Array.isArray(v) ? v : [v])),
-		description: z.string().optional(),
+			.nullish()
+			.transform((v) => (v == null ? [] : Array.isArray(v) ? v : [v])),
+		description: z.string().nullish(),
 	}),
 });
 

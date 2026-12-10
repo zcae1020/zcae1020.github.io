@@ -110,11 +110,30 @@ const postPages = existsSync(join(DIST, 'posts'))
 if (postPages.length !== postFiles.length) {
 	failures.push(`글 파일 ${postFiles.length}개인데 글 페이지는 ${postPages.length}개입니다`);
 }
+/** 코드 블록과 인라인 코드를 뺀 본문 (bash의 [[ ]] 같은 코드는 검사하지 않는다) */
+function withoutCode(text) {
+	return text.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, "").replace(/`[^`\n]*`/g, "");
+}
+// 공개 페이지에서 깨지거나, 옵시디언에서는 숨지만 HTML에는 그대로 남는 것들
+const POST_RULES = [
+	{ re: /\[\[/, why: "옵시디언 링크([[)가 남아 있습니다" },
+	{ re: /%%/, why: "옵시디언 주석(%%)은 공개 페이지에 그대로 보입니다" },
+	{ re: /<!--/, why: "HTML 주석(<!--)은 페이지 소스에 그대로 남습니다" },
+	{ re: /\]\([^)\s]*\.md(#[^)]*)?\)/, why: "다른 글을 .md 파일로 링크하면 깨집니다(/posts/<주소>/로 링크)" },
+];
 for (const file of postFiles) {
-	// 옵시디언 위키링크·임베드는 공개 페이지에서 깨진 글자로 보인다
-	if (readFileSync(join(POSTS_SRC, file), 'utf8').includes('[[')) {
-		failures.push(`옵시디언 링크([[)가 남아 있습니다: ${file}`);
+	const body = withoutCode(readFileSync(join(POSTS_SRC, file), "utf8"));
+	for (const rule of POST_RULES) {
+		if (rule.re.test(body)) failures.push(`${rule.why}: ${file}`);
 	}
+}
+
+// 4-0. 글 폴더(옵시디언 볼트)에는 글과 이미지만 둔다. 캔버스 등은 금지어 검사를 받지 않은 채 공개된다
+const postFolderFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", POSTS_SRC], { encoding: "utf8" })
+	.split("\n")
+	.filter(Boolean);
+for (const f of postFolderFiles) {
+	if (!/\.(md|png|jpe?g|gif|webp|svg)$/i.test(f)) failures.push(`글 폴더에 글·이미지가 아닌 파일이 있습니다: ${f}`);
 }
 
 // 4-1. 홈 글 목록: 글마다 링크가 있고, 링크한 페이지가 실제로 있다
@@ -139,6 +158,13 @@ for (const slug of ['llm-summary', 'monolith', 'kafka']) {
 	if (!/http-equiv="refresh"/.test(html) || !html.includes(`/posts/${slug}`)) {
 		failures.push(`옛 주소 /cases/${slug}/가 /posts/${slug}/로 넘어가지 않습니다`);
 	}
+	if (!existsSync(join(DIST, "posts", slug, "index.html"))) {
+		failures.push(`옛 주소 /cases/${slug}/가 넘어갈 글 /posts/${slug}/가 없습니다`);
+	}
+}
+for (const m of about.matchAll(/href="\/posts\/([^"/]+)\/"/g)) {
+	const id = decodeURIComponent(m[1]);
+	if (!existsSync(join(DIST, "posts", id, "index.html"))) failures.push(`소개 페이지가 가리키는 글 /posts/${id}/가 없습니다`);
 }
 
 if (failures.length > 0) {
