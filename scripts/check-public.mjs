@@ -126,6 +126,12 @@ for (const id of homeLinks) {
 	if (!existsSync(join(DIST, "posts", id, "index.html"))) failures.push(`홈이 가리키는 글 /posts/${id}/가 없습니다`);
 }
 
+// 4-2. 옵시디언 설정 폴더는 올리지 않는다 (작업 공간 정보·플러그인 설정이 섞여 있다)
+const obsidianTracked = execFileSync("git", ["ls-files", "--cached"], { encoding: "utf8" })
+	.split("\n")
+	.filter((f) => f.split("/").includes(".obsidian"));
+if (obsidianTracked.length > 0) failures.push(`옵시디언 설정 파일이 저장소에 올라가 있습니다: ${obsidianTracked[0]}`);
+
 // 5. 옛 사례 주소는 새 글로 넘어간다
 for (const slug of ['llm-summary', 'monolith', 'kafka']) {
 	const oldPage = join(DIST, 'cases', slug, 'index.html');

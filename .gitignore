@@ -27,3 +27,6 @@ pnpm-debug.log*
 
 # 공개 금지어 목록(공개 저장소에 올리면 그 자체가 유출)
 .forbidden-words.txt
+
+# 옵시디언 볼트 설정(글 폴더를 볼트로 연다)
+.obsidian/
