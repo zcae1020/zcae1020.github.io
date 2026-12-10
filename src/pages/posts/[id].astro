@@ -1,0 +1,28 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { formatDate, getPosts, postTitle } from '../../lib/posts';
+
+export async function getStaticPaths() {
+	const posts = await getPosts();
+	return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const title = postTitle(post);
+---
+
+<Base title={`${title} · 임학범`} description={post.data.description ?? title}>
+	<p><a href="/">← 글 목록</a></p>
+	<h1>{title}</h1>
+	<p class="meta">
+		{formatDate(post.data.date)}
+		{post.data.tags.length > 0 && <span> · {post.data.tags.map((t) => `#${t}`).join(' ')}</span>}
+	</p>
+	{post.data.description && <blockquote>{post.data.description}</blockquote>}
+	<article class="prose">
+		<Content />
+	</article>
+	<p><a href="/">← 글 목록</a></p>
+</Base>

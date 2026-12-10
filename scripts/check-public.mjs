@@ -106,6 +106,32 @@ for (const slug of caseSlugs) {
 	if (!existsSync(join(DIST, 'cases', slug, 'index.html'))) failures.push(`사례 페이지 /cases/${slug}/가 없습니다`);
 }
 
+// 4. 블로그 글: 글 파일마다 페이지가 있고, 옵시디언 링크가 남아 있지 않은지
+const POSTS_SRC = 'src/content/posts';
+const postFiles = existsSync(POSTS_SRC) ? readdirSync(POSTS_SRC).filter((f) => f.endsWith('.md')) : [];
+if (postFiles.length === 0) failures.push(`${POSTS_SRC}에 글이 없습니다`);
+const postPages = existsSync(join(DIST, 'posts'))
+	? readdirSync(join(DIST, 'posts')).filter((d) => existsSync(join(DIST, 'posts', d, 'index.html')))
+	: [];
+if (postPages.length !== postFiles.length) {
+	failures.push(`글 파일 ${postFiles.length}개인데 글 페이지는 ${postPages.length}개입니다`);
+}
+for (const file of postFiles) {
+	// 옵시디언 위키링크·임베드는 공개 페이지에서 깨진 글자로 보인다
+	if (readFileSync(join(POSTS_SRC, file), 'utf8').includes('[[')) {
+		failures.push(`옵시디언 링크([[)가 남아 있습니다: ${file}`);
+	}
+}
+
+// 5. 옛 사례 주소는 새 글로 넘어간다
+for (const slug of ['llm-summary', 'monolith', 'kafka']) {
+	const oldPage = join(DIST, 'cases', slug, 'index.html');
+	const html = existsSync(oldPage) ? readFileSync(oldPage, 'utf8') : '';
+	if (!/http-equiv="refresh"/.test(html) || !html.includes(`/posts/${slug}`)) {
+		failures.push(`옛 주소 /cases/${slug}/가 /posts/${slug}/로 넘어가지 않습니다`);
+	}
+}
+
 if (failures.length > 0) {
 	console.error(`공개 검사 실패 ${failures.length}건`);
 	for (const f of failures) console.error(`- ${f}`);
