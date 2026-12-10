@@ -14,8 +14,7 @@ const DIST = 'dist';
 const WORDS_FILE = '.forbidden-words.txt';
 // 2026-07-06에 처음 올린 app-ads.txt의 SHA-256 (앱 광고 인증용, 바뀌면 인증이 깨진다)
 const APP_ADS_SHA256 = 'ad587f421e4755040e5b1761bbb182549cbba5dbdf5230cadb8078b2186e9120';
-const REQUIRED_ON_HOME = ['zcae1020@gmail.com', 'https://github.com/zcae1020'];
-const EXPECTED_CASE_COUNT = 3;
+const REQUIRED_ON_ABOUT = ["경력", "zcae1020@gmail.com", "https://github.com/zcae1020"];
 
 const failures = [];
 
@@ -92,18 +91,13 @@ else if (createHash('sha256').update(readFileSync(builtAds)).digest('hex') !== A
 	failures.push('dist/app-ads.txt 내용이 원본과 다릅니다');
 }
 
-// 3. 홈의 연락처와 사례 링크
-const homePath = join(DIST, 'index.html');
-const home = existsSync(homePath) ? readFileSync(homePath, 'utf8') : '';
-for (const value of REQUIRED_ON_HOME) {
-	if (!home.includes(value)) failures.push(`홈에 "${value}"가 없습니다`);
-}
-const caseSlugs = [...new Set([...home.matchAll(/href="\/cases\/([a-z0-9-]+)\/"/g)].map((m) => m[1]))];
-if (caseSlugs.length !== EXPECTED_CASE_COUNT) {
-	failures.push(`홈의 사례 링크가 ${caseSlugs.length}개입니다(기대 ${EXPECTED_CASE_COUNT}개)`);
-}
-for (const slug of caseSlugs) {
-	if (!existsSync(join(DIST, 'cases', slug, 'index.html'))) failures.push(`사례 페이지 /cases/${slug}/가 없습니다`);
+// 3. 소개 페이지에 경력과 연락처 (연락처는 모든 페이지 아래에도 있다)
+const homePath = join(DIST, "index.html");
+const home = existsSync(homePath) ? readFileSync(homePath, "utf8") : "";
+const aboutPath = join(DIST, "about", "index.html");
+const about = existsSync(aboutPath) ? readFileSync(aboutPath, "utf8") : "";
+for (const value of REQUIRED_ON_ABOUT) {
+	if (!about.includes(value)) failures.push(`소개 페이지에 "${value}"가 없습니다`);
 }
 
 // 4. 블로그 글: 글 파일마다 페이지가 있고, 옵시디언 링크가 남아 있지 않은지
@@ -123,6 +117,15 @@ for (const file of postFiles) {
 	}
 }
 
+// 4-1. 홈 글 목록: 글마다 링크가 있고, 링크한 페이지가 실제로 있다
+const homeLinks = [...new Set([...home.matchAll(/href="\/posts\/([^"/]+)\/"/g)].map((m) => decodeURIComponent(m[1])))];
+if (homeLinks.length !== postFiles.length) {
+	failures.push(`홈 글 목록 링크가 ${homeLinks.length}개입니다(글 ${postFiles.length}개)`);
+}
+for (const id of homeLinks) {
+	if (!existsSync(join(DIST, "posts", id, "index.html"))) failures.push(`홈이 가리키는 글 /posts/${id}/가 없습니다`);
+}
+
 // 5. 옛 사례 주소는 새 글로 넘어간다
 for (const slug of ['llm-summary', 'monolith', 'kafka']) {
 	const oldPage = join(DIST, 'cases', slug, 'index.html');
@@ -137,4 +140,4 @@ if (failures.length > 0) {
 	for (const f of failures) console.error(`- ${f}`);
 	process.exit(1);
 }
-console.log(`공개 검사 통과 (HTML ${htmlFiles(DIST).length}개, 사례 ${caseSlugs.length}개, 금지어 ${matchers.length}개)`);
+console.log(`공개 검사 통과 (HTML ${htmlFiles(DIST).length}개, 글 ${postFiles.length}개, 금지어 ${matchers.length}개)`);
